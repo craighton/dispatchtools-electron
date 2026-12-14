@@ -1,9 +1,15 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 
+// Only these paths ship inside app.asar. Everything else in the project folder
+// (docs, CI config, editor/IDE folders, local tool settings, build config) stays
+// out of the packaged app. Forge prunes devDependencies from node_modules itself.
+const PACKAGED_PATHS = [/^\/package\.json$/, /^\/src(\/|$)/, /^\/assets$/, /^\/assets\/icon\.png$/, /^\/node_modules(\/|$)/];
+
 module.exports = {
   packagerConfig: {
     asar: true,
+    ignore: (file) => file !== '' && !PACKAGED_PATHS.some((re) => re.test(file)),
     name: 'Dispatch Tools',
     executableName: 'DispatchTools',
     icon: 'assets/icon',
@@ -104,6 +110,11 @@ module.exports = {
       [FuseV1Options.EnableNodeCliInspectArguments]: false,
       [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
       [FuseV1Options.OnlyLoadAppFromAsar]: true,
+      // Must stay ON: the toolbar and offline pages load from file:// inside
+      // app.asar, and with this fuse off Electron refuses to render them (blank
+      // toolbar, no offline page). Turning it off would need those pages served
+      // via a custom app:// protocol instead.
+      [FuseV1Options.GrantFileProtocolExtraPrivileges]: true,
     }),
   ],
 };

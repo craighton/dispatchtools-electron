@@ -7,6 +7,12 @@
 # Metadata (name, version, main, author, description, prod dependencies) is read
 # from package.json — only the packaging specifics live here.
 appId: com.dispatchtools.desktop
+# Ship only what the app needs (mirrors packagerConfig.ignore in
+# forge.config.js); production node_modules are added automatically.
+files:
+  - package.json
+  - src/**/*
+  - assets/icon.png
 directories:
   # Keep clear of Forge's out/make so the two toolchains don't collide.
   output: out/portable
@@ -17,3 +23,14 @@ portable:
   # A single self-extracting .exe — no installer, extracts to a temp dir and
   # runs. Versioned filename so each release is distinguishable.
   artifactName: DispatchTools-Portable-${version}.exe
+# Same hardening fuses as the Forge builds (FusesPlugin in forge.config.js) —
+# without this the portable .exe would ship with Electron's defaults.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  # Must stay on: toolbar/offline pages load via file:// (see forge.config.js).
+  grantFileProtocolExtraPrivileges: true

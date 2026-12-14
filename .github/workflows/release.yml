@@ -10,13 +10,21 @@ on:
       - 'v*'
   workflow_dispatch:
 
-permissions:
-  # Lets the built-in GITHUB_TOKEN create the GitHub Release and upload assets,
-  # so no personal access token is needed for same-repo publishing.
-  contents: write
+# Least privilege: nothing by default; the publish job opts in below.
+permissions: {}
+
+# Never run two publishes for the same tag/branch at once (duplicate releases).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
+    # Lets the built-in GITHUB_TOKEN create the GitHub Release and upload assets,
+    # so no personal access token is needed for same-repo publishing.
+    permissions:
+      contents: write
+    timeout-minutes: 45
     strategy:
       # Don't cancel the Windows build just because another platform failed.
       fail-fast: false
@@ -27,14 +35,22 @@ jobs:
           - os: ubuntu-latest # produces .deb + .rpm
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      # Actions are pinned to full commit SHAs (tags can be moved); Dependabot
+      # keeps the pins and the version comments current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Single source of truth for the Node version (electron 42 needs
-          # >=22.12.0); shared with local dev via `nvm use`.
+          # The job never pushes with git; don't leave the token in .git/config.
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Single source of truth for the Node version (Node 24); shared with
+          # local dev via `nvm use`.
           node-version-file: '.nvmrc'
-          cache: npm
+          # No dependency cache in a publishing workflow: a poisoned cache would
+          # flow straight into released installers. A clean `npm ci` from
+          # the lockfile is slower but trustworthy.
+          package-manager-cache: false
 
       - name: Install dependencies
         run: npm ci

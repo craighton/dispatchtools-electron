@@ -1,0 +1,48 @@
+name: CI
+
+# Fast checks on every push to main and every pull request: the lockfile
+# installs cleanly, every source file parses, shipped dependencies have no known
+# vulnerabilities, and the app still packages. Releases are built separately by
+# release.yml when a version tag is pushed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: |
+          for f in forge.config.js src/main/*.js src/preload/*.js; do
+            node --check "$f"
+          done
+
+      - name: Audit shipped dependencies
+        # Runtime deps only: they end up inside the app. Build tooling has known
+        # upstream advisories with no fix yet (see CHANGELOG).
+        run: npm audit --omit=dev --audit-level=low
+
+      - name: Package
+        run: npm run package

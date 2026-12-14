@@ -20,7 +20,7 @@ module.exports = {
   // Primary-site path segments that designate a "compact view" — a pop-out panel
   // a dispatcher can move to its own monitor. Any dispatchtools.com URL whose
   // path contains one of these as a segment (e.g. /nas/compact/, /advzy/compact/,
-  // /atis/compact/, /wx/compact/) opens in its OWN window instead of replacing
+  // /atis/compact/, /wx/compact/, /rvr/compact) opens in its OWN window instead of replacing
   // the current one. Segment match, so new compact sections are covered without
   // a code change.
   COMPACT_VIEW_SEGMENTS: ['compact'],
@@ -34,6 +34,7 @@ module.exports = {
     { id: 'wx', label: 'Weather', title: 'Weather Monitor', path: '/wx/compact/' },
     { id: 'atis', label: 'D-ATIS', title: 'D-ATIS Monitor', path: '/atis/compact/' },
     { id: 'advzy', label: 'Advisories', title: 'Advisories', path: '/advzy/compact/' },
+    { id: 'rvr', label: 'RVR', title: 'RVR Monitor', path: '/rvr/compact' },
   ],
 
   // Custom protocol used for deep links: dispatchtools://flights/123 -> /flights/123

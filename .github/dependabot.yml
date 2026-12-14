@@ -1,0 +1,19 @@
+# Weekly update PRs for npm packages and the SHA-pinned GitHub Actions.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # One PR for routine minor/patch bumps; majors arrive individually.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned to an exact 27 alpha on purpose (see CLAUDE.md); bump by hand.
+      - dependency-name: electron-builder
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -61,39 +61,43 @@
         font-size: 12px;
       }
       .open { border-color: var(--line); }
+      .group-label {
+        flex: 0 0 auto;
+        padding: 0 4px 0 2px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
-    <button id="back" type="button" title="Back" aria-label="Back">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-    </button>
     <button id="home" type="button" title="Home" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
-      <span>Home</span>
     </button>
 
     <span class="divider"></span>
-    <span id="tools" style="display: contents"></span>
+    <span class="group-label" id="tools-label">Compact Views</span>
+    <span id="tools" role="group" aria-labelledby="tools-label" style="display: contents"></span>
 
     <span class="spacer"></span>
     <span class="url" id="url" aria-hidden="true"></span>
 
-    <button id="open" class="open" type="button" title="Open this page in your browser">
+    <button id="open" class="open" type="button" title="Open this page in your browser" aria-label="Open in Browser">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
         <path d="M15 3h6v6" /><path d="M10 14L21 3" />
       </svg>
-      <span>Open in Browser</span>
     </button>
 
     <script>
       const api = window.dispatchtoolsChrome || {};
-      const backEl = document.getElementById('back');
       const homeEl = document.getElementById('home');
       const openEl = document.getElementById('open');
       const urlEl = document.getElementById('url');
 
-      backEl.addEventListener('click', () => api.back && api.back());
       homeEl.addEventListener('click', () => api.home && api.home());
       openEl.addEventListener('click', () => api.openInBrowser && api.openInBrowser());
 
@@ -103,6 +107,8 @@
         '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="M3 9h18" /></svg>';
       const tools = (api.getCompactTools && api.getCompactTools()) || [];
       const toolsEl = document.getElementById('tools');
+      // No compact tools configured -> no heading for an empty group.
+      if (!tools.length) document.getElementById('tools-label').hidden = true;
       for (const tool of tools) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -121,7 +127,6 @@
 
       if (api.onNavState) {
         api.onNavState((state) => {
-          backEl.disabled = !state.canGoBack;
           urlEl.textContent = hostFrom(state.url);
         });
       }

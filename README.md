@@ -1,6 +1,6 @@
 # Dispatch Tools (Desktop)
 
-A native desktop shell around the live site at **[dispatchtools.com](https://dispatchtools.com)**, built with [Electron Forge](https://www.electronforge.io/) (Electron 42, Forge 7).
+A native desktop shell around the live site at **[dispatchtools.com](https://dispatchtools.com)**, built with [Electron Forge](https://www.electronforge.io/) (Electron 45, Forge 8).
 
 It is not a standalone app — the renderer *is* the remote website, loaded into a `BrowserWindow`. The native layer adds desktop affordances on top:
 
@@ -15,7 +15,7 @@ It is not a standalone app — the renderer *is* the remote website, loaded into
 
 ## Requirements
 
-- **Node.js ≥ 22.12.0** (required by Electron 42; pinned in `.nvmrc`, run `nvm use`)
+- **Node.js 24 LTS (≥ 24.11.0)** (pinned in `.nvmrc`; run `nvm use`)
 - npm
 - Platform build tools are only needed when packaging (see [Building](#building))
 

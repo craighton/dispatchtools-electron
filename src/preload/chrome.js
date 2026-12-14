@@ -6,7 +6,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 // the site preload — the toolbar drives the live site view via the main process.
 contextBridge.exposeInMainWorld('dispatchtoolsChrome', {
   // Toolbar button actions, all routed to the site view in the main process.
-  back: () => ipcRenderer.send('dispatchtools:chrome-back'),
   home: () => ipcRenderer.send('dispatchtools:chrome-home'),
   openInBrowser: () => ipcRenderer.send('dispatchtools:chrome-open-external'),
 
@@ -15,7 +14,7 @@ contextBridge.exposeInMainWorld('dispatchtoolsChrome', {
   getCompactTools: () => ipcRenderer.sendSync('dispatchtools:get-compact-tools'),
   openCompactTool: (id) => ipcRenderer.send('dispatchtools:chrome-open-compact', id),
 
-  // Subscribe to site navigation state ({ canGoBack, url }). Returns an
+  // Subscribe to site navigation state ({ url }). Returns an
   // unsubscribe function.
   onNavState: (callback) => {
     if (typeof callback !== 'function') return () => {};

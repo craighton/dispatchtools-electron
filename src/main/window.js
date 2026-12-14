@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const { BrowserWindow, WebContentsView, shell } = require('electron');
+const { BrowserWindow, WebContentsView } = require('electron');
 const {
   APP_URL,
   ALLOWED_HOSTS,
@@ -10,6 +10,7 @@ const {
   COMPACT_TOOLS,
 } = require('./config');
 const { createWindowState } = require('./windowState');
+const { isAppUrl, openExternalSafely } = require('./security');
 
 const OFFLINE_PAGE = path.join(__dirname, '..', 'renderer', 'offline.html');
 const CHROME_PAGE = path.join(__dirname, '..', 'renderer', 'toolbar.html');
@@ -27,6 +28,16 @@ const TOOLBAR_HEIGHT = 44;
 // Shared, locked-down webPreferences for every window/view that loads the site.
 const WEB_PREFERENCES = {
   preload: PRELOAD,
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  spellcheck: true,
+};
+
+// Third-party pages kept in the app (IN_APP_DOMAINS, e.g. faa.gov) get the same
+// sandbox but NOT the site preload: they have no business with the
+// window.dispatchtools bridge.
+const THIRD_PARTY_WEB_PREFERENCES = {
   contextIsolation: true,
   nodeIntegration: false,
   sandbox: true,
@@ -81,10 +92,36 @@ function isCompactView(targetUrl) {
   return segments.some((segment) => COMPACT_VIEW_SEGMENTS.includes(segment));
 }
 
+// Chromium error code for a redirect loop (net::ERR_TOO_MANY_REDIRECTS).
+const ERR_TOO_MANY_REDIRECTS = -310;
+
 // Load a URL into the main window's site view, falling back to the offline page.
 function loadSite(urlToLoad = APP_URL) {
   if (!siteView) return;
-  siteView.webContents.loadURL(urlToLoad).catch(() => showOffline());
+  siteView.webContents.loadURL(urlToLoad).catch((err) => {
+    // A redirect loop is retried by the did-fail-load handler (see
+    // recoverFromRedirectLoop); don't race it to the offline page.
+    if (err && (err.errno === ERR_TOO_MANY_REDIRECTS || err.code === 'ERR_TOO_MANY_REDIRECTS')) return;
+    showOffline();
+  });
+}
+
+// Browsers cache 301 redirects indefinitely. When the site changes its URL
+// scheme (e.g. /advzy -> /advzy/ became /advzy/ -> /advzy), a stale cached 301
+// plus the new live one form a loop that never reaches the network. Clearing the
+// HTTP cache (not cookies/storage, so the login survives) and retrying once
+// recovers. At most one retry per webContents until a navigation succeeds, so
+// it can never loop. Returns true if a retry was started.
+function recoverFromRedirectLoop(wc, failedUrl) {
+  if (wc.__redirectRetried) return false;
+  wc.__redirectRetried = true;
+  wc.session
+    .clearCache()
+    .catch(() => {})
+    .then(() => {
+      if (!wc.isDestroyed()) wc.loadURL(failedUrl).catch(() => {});
+    });
+  return true;
 }
 
 function showOffline() {
@@ -108,13 +145,11 @@ function layoutSiteView() {
   });
 }
 
-// Push the site's navigation state to the toolbar so it can enable/disable Back
-// and show the current host.
+// Push the site's navigation state to the toolbar so it can show the current host.
 function pushNavState() {
   if (!mainWindow || mainWindow.isDestroyed() || !siteView) return;
   const wc = siteView.webContents;
   mainWindow.webContents.send('dispatchtools:nav-state', {
-    canGoBack: wc.navigationHistory.canGoBack(),
     url: wc.getURL(),
   });
 }
@@ -136,7 +171,7 @@ function openInAppWindow(targetUrl) {
     // chrome covers navigation). Menu accelerators still work; Alt reveals the
     // bar. No effect on macOS, where the menu lives in the system menu bar.
     autoHideMenuBar: true,
-    webPreferences: WEB_PREFERENCES,
+    webPreferences: isAppUrl(targetUrl) ? WEB_PREFERENCES : THIRD_PARTY_WEB_PREFERENCES,
   });
   // `ready-to-show` is unreliable for remote content (it can fail to fire while
   // the window is hidden, leaving the pop-out invisible). Reveal on whichever of
@@ -166,12 +201,16 @@ function openCompactTool(id) {
 // Centralized link routing, shared by the main site view and secondary windows.
 // `isMain` distinguishes the primary site from the secondary ones.
 function applyNavigationPolicy(wc, { isMain }) {
-  // The offline fallback page is only meaningful for the primary site.
-  if (isMain) {
-    wc.on('did-fail-load', (event, errorCode, _desc, _url, isMainFrame) => {
-      if (isMainFrame && errorCode !== -3) showOffline();
-    });
-  }
+  wc.on('did-fail-load', (event, errorCode, _desc, failedUrl, isMainFrame) => {
+    if (!isMainFrame) return;
+    if (errorCode === ERR_TOO_MANY_REDIRECTS && recoverFromRedirectLoop(wc, failedUrl)) return;
+    // The offline fallback page is only meaningful for the primary site.
+    if (isMain && errorCode !== -3) showOffline();
+  });
+  // A page committed, so re-arm the one-shot redirect-loop recovery.
+  wc.on('did-navigate', () => {
+    wc.__redirectRetried = false;
+  });
 
   // In-place (same-window) navigation.
   wc.on('will-navigate', (event, targetUrl) => {
@@ -197,7 +236,7 @@ function applyNavigationPolicy(wc, { isMain }) {
     }
 
     event.preventDefault();
-    shell.openExternal(targetUrl);
+    openExternalSafely(targetUrl);
   });
 
   // window.open / target=_blank.
@@ -214,7 +253,7 @@ function applyNavigationPolicy(wc, { isMain }) {
       openInAppWindow(url); // keep it in the app, in its own window
       return { action: 'deny' };
     }
-    shell.openExternal(url); // everything else -> system browser
+    openExternalSafely(url); // everything else -> system browser (safe schemes only)
     return { action: 'deny' };
   });
 }
@@ -257,7 +296,7 @@ function createMainWindow() {
   siteView.webContents.on('did-navigate', pushNavState);
   siteView.webContents.on('did-navigate-in-page', pushNavState);
 
-  // Sync the toolbar once it has loaded (initial Back-button / host state).
+  // Sync the toolbar once it has loaded (initial host).
   mainWindow.webContents.once('did-finish-load', pushNavState);
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
