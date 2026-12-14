@@ -36,6 +36,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Recover from `ERR_TOO_MANY_REDIRECTS` caused by a stale cached 301 (e.g.
   Advisories after the site switched `/advzy` → `/advzy/` to `/advzy/` →
   `/advzy`): clear the HTTP cache once — cookies and login are kept — and retry.
+- Linux `.rpm` build on current runners: rpm >= 4.20 runs `%install` in a
+  subdirectory, so electron-installer-redhat's relative `cp usr/*` found
+  nothing. Use a patched spec template (`build/rpm/spec.ejs`).
+- Windows portable `.exe` on tag builds: electron-builder 27 crashed
+  (`Cannot read properties of null (reading 'publish')`) when it saw a CI tag
+  without a publish policy. `make:portable` now passes `--publish never` (the
+  workflow uploads the `.exe` itself).
 
 ### Changed
 

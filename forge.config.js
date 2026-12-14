@@ -1,3 +1,4 @@
+const path = require('path');
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 
@@ -75,6 +76,8 @@ module.exports = {
       config: {
         options: {
           bin: 'DispatchTools',
+          // Patched spec template for rpm >= 4.20 (see the file's header).
+          specTemplate: path.join(__dirname, 'build', 'rpm', 'spec.ejs'),
         },
       },
     },
